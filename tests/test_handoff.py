@@ -11,7 +11,7 @@ from helpers import NOW
 from test_pipeline import CFG, fake_collectors, past_warmup
 
 from radar import handoff, pipeline, scorer
-from radar.http import Http
+from radar.http import USER_AGENT, Http
 from radar.matcher import Matcher
 from radar.models import Brief, Signal, Topic, TopicScore
 from radar.store import Store
@@ -275,11 +275,14 @@ def fake_http(status=201, error=None):
 
 def test_supabase_insert_request():
     http, sent = fake_http()
+    http.client.headers["User-Agent"] = USER_AGENT  # the radar's real client looks like Chrome
     assert handoff.push_supabase(make_brief(), "hot", NOW, SUPA_ENV, http=http) is True
     (req,) = sent
     assert (req.method, req.url.path, dict(req.url.params)) == ("POST", "/rest/v1/radar_topics", {"on_conflict": "id"})
     assert req.url.host == "proj.supabase.test"
     assert req.headers["apikey"] == "sb_secret_fake" and "authorization" not in req.headers
+    # Supabase answers 401 to a sb_secret_ key sent with a browser User-Agent
+    assert "Mozilla" not in req.headers["user-agent"]
     assert req.headers["prefer"] == "resolution=ignore-duplicates,return=minimal"
     (row,) = json.loads(req.content)
     assert tuple(row) == (*handoff.RADAR_COLUMNS, "genres")
