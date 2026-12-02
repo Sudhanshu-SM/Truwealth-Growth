@@ -93,9 +93,11 @@ def push_supabase(brief: Brief, kind: str, now: datetime, env: Mapping[str, str]
     client = http or Http()
     try:
         # The sb_secret_ key is not a JWT: it goes in apikey only, never as Authorization: Bearer.
+        # Supabase also answers 401 to a secret key sent with a browser User-Agent, and Http's default looks like Chrome.
         client.request("POST", f"{url}/rest/v1/radar_topics", params={"on_conflict": "id"},
                        json=[supabase_row(brief, kind, now)],
-                       headers={"apikey": key, "Prefer": "resolution=ignore-duplicates,return=minimal"})
+                       headers={"apikey": key, "Prefer": "resolution=ignore-duplicates,return=minimal",
+                                "User-Agent": "truwealth-radar"})
         return True
     except Exception as exc:  # never let the ghostwriter break the radar
         status = getattr(getattr(exc, "response", None), "status_code", "")
